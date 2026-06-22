@@ -1,40 +1,52 @@
-# Lab 6 - Computer Vision as IoT Sensor
+# 👁️‍🗨️ Lab 6: Camera as an IoT Sensor
 
-Lab này đưa camera/ảnh vào hệ thống AIoT như một cảm biến trực quan. Mục tiêu là chạy được live stream, chụp ảnh, ghi video, phát hiện chuyển động, xử lý ảnh cơ bản, ghi metadata, sinh event và quan sát trên dashboard HTML.
+> Biến luồng video trực tiếp thành dữ liệu cảm biến có ý nghĩa cho hệ thống AIoT.
 
-## Cấu trúc file chính
+Thay vì dựa vào các cảm biến vật lý truyền thống (nhiệt độ, độ ẩm), dự án này tiếp nhận hình ảnh từ Camera, phân tích chất lượng khung hình, và chuyển hóa chúng thành các sự kiện (events) để giám sát thời gian thực. *Lưu ý: Mọi hình ảnh đạt chuẩn từ bước này sẽ được chuyển tiếp cho model AI nhận diện ở Lab 7.*
 
-```text
-app.py              # backend FastAPI: stream, snapshot, video, motion, preprocess, metadata, event
-index.html          # giao diện dashboard: stream, upload ảnh, quan sát ảnh/metadata/event
-run_lab6_demo.py    # chạy thử nhanh không cần camera thật
-```
+---
 
-## Chạy nhanh
+## 🔄 Luồng xử lý dữ liệu (Data Pipeline)
+
+Toàn bộ hệ thống hoạt động theo một luồng xuyên suốt, tự động hóa từ đầu vào đến đầu ra:
+
+`Input (Camera/Ảnh)` ➔ `Xử lý (Cắt, Lọc màu, Tìm biên)` ➔ `Đánh giá (Độ sáng, Độ mờ)` ➔ `Trích xuất Metadata` ➔ `Cảnh báo & Ghi Log` ➔ `Dashboard`
+
+---
+
+## 📦 Lựa chọn phiên bản triển khai
+
+Repository này cung cấp hai cấp độ tùy thuộc vào nhu cầu thực tế:
+
+### 🟢 1. Cấp độ Cơ bản (Thư mục `lab6_cv_as_iot_sensor`)
+Phù hợp để nắm bắt luồng đi của dữ liệu.
+* **Xử lý ảnh:** Đi qua 4 bộ lọc cơ bản (Resize, Grayscale, Threshold, Edge).
+* **Lưu trữ:** Tự động ghi metadata và lịch sử event ra file CSV.
+* **Nhận diện:** Bắt các chuyển động rõ rệt trong khung hình.
+
+### 🔴 2. Cấp độ Nâng cao (Thư mục `lab6_cv_as_iot_sensor_advanced`)
+Tập trung vào tinh chỉnh tham số và tối ưu trải nghiệm cảnh báo.
+* **Nâng cấp xử lý:** Thêm bộ lọc Mask Combined, khoanh vùng quan tâm (ROI), và chấm điểm Blur Score.
+* **Hệ thống cảnh báo:** Báo động ngay trên màn hình (Banner, Toast popup) kèm âm thanh khi có chuyển động.
+* **Tối ưu hóa:** Tích hợp cơ chế *Cooldown* để ngăn tình trạng spam cảnh báo liên tục.
+* **Ghi nhận thử nghiệm:** Lưu lại mọi thay đổi về cấu hình tham số để dễ dàng đo lường hiệu năng.
+
+---
+
+## 🛠️ Khởi chạy nhanh trong 4 bước
+
+Mở Terminal, di chuyển tới thư mục chứa phiên bản bạn muốn chạy và thực hiện các lệnh sau:
 
 ```bash
+# Bước 1: Chuẩn bị môi trường (Dành cho Windows)
 python -m venv .venv
-# Windows
-.venv\Scriptsctivate
-# macOS/Linux/WSL
-source .venv/bin/activate
+.\.venv\Scripts\activate
+
+# Bước 2: Cài đặt dependencies
 pip install -r requirements.txt
-python run_lab6_demo.py
+
+# Bước 3: Chạy test tự động pipeline (Không cần gắn camera)
+python run_lab6_demo.py  # Hoặc run_lab6_advanced_demo.py
+
+# Bước 4: Khởi động máy chủ FastAPI
 uvicorn app:app --reload --host 0.0.0.0 --port 8000
-```
-
-Mở trình duyệt:
-
-```text
-http://127.0.0.1:8000/
-http://127.0.0.1:8000/docs
-```
-
-## Cần quan sát sau khi chạy
-
-- `data/raw_images/`: ảnh gốc từ upload/snapshot/motion.
-- `data/processed_images/`: ảnh tổng hợp bốn bước xử lý.
-- `data/videos/`: video ngắn ghi từ camera hoặc stream mô phỏng.
-- `outputs/image_metadata.csv`: metadata của ảnh.
-- `outputs/image_event_log.csv`: event sinh từ ảnh/camera.
-- Dashboard tại `/`: live stream, ảnh gốc, ảnh xử lý, bảng metadata và event.
